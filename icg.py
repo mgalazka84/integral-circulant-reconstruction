@@ -161,8 +161,12 @@ class Order:
         subtract([p - half * z for p, z in zip(prefix, top)], 1)
         for t in range(2, a + 1):
             multiplicity = self.twoweights[t]
+            # The weight is a power of two. Lower bits test divisibility,
+            # and the bit at the weight records parity of the quotient.
+            if any(count & (multiplicity - 1) for count in masses):
+                raise InvalidSpectrum("required divisibility fails")
             odd = [x for x, count in zip(values, masses)
-                   if exact_quotient(count, multiplicity) % 2]
+                   if count & multiplicity]
             eigenvalue = unique_value(odd)
             i = a - t + 1
             total = sum(p * w for p, w in zip(prefix, self.qweights))
