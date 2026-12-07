@@ -1,6 +1,10 @@
 import itertools
+import json
 import random
+import subprocess
+import sys
 import unittest
+from pathlib import Path
 
 from icg import InvalidSpectrum, Order
 from verify import MobiusOracle, check_walks
@@ -13,6 +17,19 @@ class ReconstructionTests(unittest.TestCase):
             self.assertEqual((family.a, family.q, family.b), (a, q, b))
         with self.assertRaises(ValueError):
             Order.from_n(2**7)
+
+    def test_cli_with_histogram_alone(self):
+        script = Path(__file__).with_name("icg.py")
+        for pairs, code, result in (([(0, 200)], 0, []),
+                                    ([(-2, 1), (-1, 6), (1, 2), (2, 3)], 1, None),
+                                    ([(0, 10), (1, False)], 1, None)):
+            process = subprocess.run([sys.executable, str(script), "recover"],
+                                     input=json.dumps({"spectrum": pairs}), text=True,
+                                     capture_output=True)
+            self.assertEqual(process.returncode, code, process.stderr)
+            reply = json.loads(process.stdout)
+            self.assertEqual(reply["realizable"], code == 0)
+            self.assertEqual(reply.get("divisors"), result)
 
     def test_graph_walks_for_every_symbol_at_12_and_20(self):
         for q in (3, 5):

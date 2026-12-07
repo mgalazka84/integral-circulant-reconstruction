@@ -1,0 +1,19 @@
+CPython 3.12.16, Linux x86_64, one process
+INTEL(R) XEON(R) PLATINUM 8573C
+mode,a,q,b,n,divisor_sets,wall_seconds
+reconstruct,2,3,3,108,2048,0.088
+reconstruct,2,3,4,324,16384,0.929
+reconstruct,2,3,5,972,131072,8.560
+reconstruct,2,5,3,500,2048,0.115
+reconstruct,3,5,3,1000,32768,2.592
+reconstruct,3,7,2,392,2048,0.130
+reconstruct,4,11,2,1936,16384,1.297
+reconstruct_total=202752
+distinct,3,3,1,24,128,0.003
+distinct,4,3,1,48,512,0.003
+distinct,3,3,2,72,2048,0.014
+distinct,4,7,1,112,512,0.003
+distinct,4,3,2,144,16384,0.183
+distinct,4,5,2,400,16384,0.149
+distinct,4,7,2,784,16384,0.146
+distinct_total=52352

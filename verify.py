@@ -3,11 +3,15 @@
 import argparse
 from collections import Counter
 from math import gcd
+import platform
+from time import perf_counter
 
 from icg import Order
 
 
-PAPER_CASES = [(2, 3, 3), (2, 3, 4), (2, 3, 5), (2, 5, 3), (3, 5, 3), (4, 11, 2)]
+PAPER_CASES = [(2, 3, 3), (2, 3, 4), (2, 3, 5), (2, 5, 3), (3, 5, 3), (3, 7, 2), (4, 11, 2)]
+BELOW_BOUND_CASES = [(3, 3, 1), (4, 3, 1), (3, 3, 2), (4, 7, 1),
+                     (4, 3, 2), (4, 5, 2), (4, 7, 2)]
 
 
 class MobiusOracle:
@@ -52,9 +56,8 @@ class MobiusOracle:
         return self.histogram(row_values)
 
 
-def exhaustive(a, q, b):
-    family = Order(a, q, b)
-    oracle = MobiusOracle(a, q, b)
+def gray_histograms(oracle):
+    """Yield the divisor mask and its independently computed ordinary histogram."""
     count = 1 << len(oracle.proper)
     row_values = [0] * len(oracle.weights)
     for k in range(count):
@@ -66,11 +69,54 @@ def exhaustive(a, q, b):
                 row_values = [v + c for v, c in zip(row_values, column)]
             else:
                 row_values = [v - c for v, c in zip(row_values, column)]
+        yield mask, oracle.histogram(row_values)
+
+
+def exhaustive(a, q, b):
+    family = Order(a, q, b)
+    oracle = MobiusOracle(a, q, b)
+    for mask, histogram in gray_histograms(oracle):
         expected = [d for i, d in enumerate(oracle.proper) if mask & (1 << i)]
-        recovered = family.recover(oracle.histogram(row_values))
+        recovered = family.recover(histogram)
         if recovered != expected:
             raise AssertionError((family.n, expected, recovered))
-    return count
+    return 1 << len(oracle.proper)
+
+
+def check_injectivity(a, q, b):
+    """Compare full histograms directly, without calling the inverse algorithm."""
+    oracle = MobiusOracle(a, q, b)
+    witnesses = {}
+    for mask, histogram in gray_histograms(oracle):
+        key = tuple(histogram)
+        if key in witnesses:
+            raise AssertionError((oracle.n, witnesses[key], mask, histogram))
+        witnesses[key] = mask
+    return len(witnesses)
+
+
+def benchmark():
+    print(f"{platform.python_implementation()} {platform.python_version()}, "
+          f"{platform.system()} {platform.machine()}, one process")
+    try:
+        with open("/proc/cpuinfo", encoding="utf-8") as cpuinfo:
+            for line in cpuinfo:
+                if line.startswith("model name"):
+                    print(line.split(":", 1)[1].strip())
+                    break
+    except OSError:
+        pass
+    print("mode,a,q,b,n,divisor_sets,wall_seconds")
+    for mode, cases, check in (("reconstruct", PAPER_CASES, exhaustive),
+                               ("distinct", BELOW_BOUND_CASES, check_injectivity)):
+        total = 0
+        for a, q, b in cases:
+            start = perf_counter()
+            count = check(a, q, b)
+            elapsed = perf_counter() - start
+            total += count
+            print(f"{mode},{a},{q},{b},{2**a*q**b},{count},{elapsed:.3f}", flush=True)
+        print(f"{mode}_total={total}", flush=True)
 
 
 def check_walks(n, divisors, histogram):
@@ -88,9 +134,13 @@ def check_walks(n, divisors, histogram):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group(required=True)
-    group.add_argument("--paper", action="store_true", help="run all six reported orders")
+    group.add_argument("--paper", action="store_true", help="reconstruct all divisor sets at the seven reported orders")
+    group.add_argument("--benchmarks", action="store_true", help="time reconstruction and below-bound injectivity checks")
     group.add_argument("--order", type=int, nargs=3, metavar=("A", "Q", "B"))
     args = parser.parse_args()
+    if args.benchmarks:
+        benchmark()
+        return
     cases = PAPER_CASES if args.paper else [tuple(args.order)]
     print("a,q,b,n,divisor_sets")
     total = 0

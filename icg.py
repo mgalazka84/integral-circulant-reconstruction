@@ -28,6 +28,19 @@ def unique_value(values):
     return values[0]
 
 
+def integer_pairs(spectrum):
+    """Read the binary-integer pairs shared by both input modes."""
+    for pair in spectrum:
+        if not isinstance(pair, (tuple, list)) or len(pair) != 2:
+            raise InvalidSpectrum("expected pairs of integers")
+        x, count = pair
+        if type(x) is not int or type(count) is not int:
+            raise InvalidSpectrum("expected an integral eigenvalue and multiplicity")
+        if count <= 0:
+            raise InvalidSpectrum("multiplicities must be positive")
+        yield x, count
+
+
 class Order:
     """Prime-power decomposition is part of the promised input."""
 
@@ -125,13 +138,8 @@ class Order:
         if not 1 <= len(spectrum) <= self.classes:
             raise InvalidSpectrum("incorrect number of distinct eigenvalues")
         pairs = []
-        for pair in spectrum:
-            if not isinstance(pair, (tuple, list)) or len(pair) != 2:
-                raise InvalidSpectrum("expected pairs of integers")
-            x, count = pair
-            if type(x) is not int or type(count) is not int:
-                raise InvalidSpectrum("expected an integral eigenvalue and multiplicity")
-            if abs(x) >= self.n or not 1 <= count <= self.n:
+        for x, count in integer_pairs(spectrum):
+            if abs(x) >= self.n or count > self.n:
                 raise InvalidSpectrum("eigenvalue or multiplicity outside the input range")
             pairs.append((x, count))
         pairs.sort()
@@ -199,8 +207,11 @@ def main():
             order = Order(data["a"], data["q"], data["b"])
             if "n" in data and data["n"] != order.n:
                 raise ValueError("n and the supplied factorization disagree")
-        else:
+        elif "n" in data or args.operation == "spectrum":
             order = Order.from_n(data["n"])
+        else:
+            total = sum(count for _, count in integer_pairs(data["spectrum"]))
+            order = Order.from_n(total)
         if args.operation == "spectrum":
             result = {"n": order.n, "spectrum": order.spectrum(data["divisors"])}
         else:
